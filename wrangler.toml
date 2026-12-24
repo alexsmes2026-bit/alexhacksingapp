@@ -2,3 +2,7 @@ name = "alexhacksingapp"
 main = "src/index.js"
 compatibility_date = "2026-12-24"
 workers_dev = true
+
+[[kv_namespaces]]
+binding = "LEADS"
+id = "5e95a29daa564578840f797784276d9b"
