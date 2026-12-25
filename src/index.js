@@ -16,7 +16,16 @@ let packs=PACKS.map(x=>"<div class=card><b>"+x.name+"</b><p>"+x.credits+" Credit
 return page("<h1>AlexHacksingApp</h1><p>ASEAN Platform MVP</p><h2>Listings</h2><button onclick=\"filterType('All')\">All</button><button onclick=\"filterType('Real Estate')\">Real Estate</button><button onclick=\"filterType('Car Rental')\">Car Rental</button>"+listings+"<h2>AI Content Credits</h2>"+packs+"<h2>Loan Lead / Inquiry</h2><form id=f><input name=name placeholder='Name' required><input name=phone placeholder='Phone' required><input name=country placeholder='Country'><input name=amount placeholder='Amount / Need'><input name=note placeholder='Note'><button>Submit</button></form><pre id=out></pre><script>function pick(v){document.querySelector('[name=note]').value=v;window.scrollTo(0,document.body.scrollHeight)}function filterType(t){document.querySelectorAll('[data-type]').forEach(e=>{e.style.display=(t=='All'||e.dataset.type==t)?'block':'none'})}document.getElementById('f').onsubmit=async e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));let r=await fetch('/api/lead',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});document.getElementById('out').textContent=await r.text()};</script>");
 }
 function admin(){
-return page("<h1>Admin Leads</h1><input id=key type=password placeholder='ADMIN_KEY'><button id=btn>Load Leads</button><div id=out>Ready</div><script>document.getElementById('btn').onclick=async()=>{let out=document.getElementById('out');out.innerHTML='Loading...';try{let k=document.getElementById('key').value.trim();let r=await fetch('/api/leads',{headers:{'x-admin-key':k}});let d=await r.json();if(!d.ok){out.innerHTML='Status '+r.status+': '+d.error;return;}out.innerHTML='<h2>Total: '+d.total+'</h2>'+d.leads.slice().reverse().map(x=>{let v=x.value||{};return '<div class=card><b>'+x.id+'</b><p>Name: '+(v.name||'-')+'</p><p>Phone: '+(v.phone||'-')+'</p><p>Country: '+(v.country||'-')+'</p><p>Amount: '+(v.amount||'-')+'</p><p>Need: '+(v.purpose||v.note||'-')+'</p><p>Status: <b>'+(v.status||'New')+'</b></p><p>'+(v.createdAt||v.created_at||'')+'</p><button onclick="setStatus(\''+x.id+'\',\'Contacted\')">Contacted</button><button onclick="setStatus(\''+x.id+'\',\'Done\')">Done</button><button onclick="delLead(\''+x.id+'\')">Delete</button></div>';}).join('');}catch(e){out.innerHTML='Error: '+e.message;}};window.setStatus=async(id,st)=>{let k=document.getElementById('key').value.trim();await fetch('/api/leads/status',{method:'POST',headers:{'content-type':'application/json','x-admin-key':k},body:JSON.stringify({id,status:st})});document.getElementById('btn').click();};window.delLead=async(id)=>{if(!confirm('Delete '+id+'?'))return;let k=document.getElementById('key').value.trim();await fetch('/api/leads/delete',{method:'POST',headers:{'content-type':'application/json','x-admin-key':k},body:JSON.stringify({id})});document.getElementById('btn').click();};</script>");
+return page("<h1>Admin Leads</h1><input id=key type=password placeholder=ADMIN_KEY><button id=btn>Load Leads</button><div id=out>Ready</div><script>"
++"let K='';"
++"async function load(){let out=document.getElementById('out');out.textContent='Loading...';K=document.getElementById('key').value.trim();let r=await fetch('/api/leads',{headers:{'x-admin-key':K}});let j=await r.json();if(!j.ok){out.textContent='Status '+r.status+' '+j.error;return;}"
++"let h='<h2>Total: '+j.total+'</h2>';"
++"j.leads.forEach(function(L){let v=L.value||{};h+='<div class=card><b>'+L.id+'</b><p>Name: '+(v.name||'')+'</p><p>Phone: '+(v.phone||'')+'</p><p>Country: '+(v.country||'')+'</p><p>Amount: '+(v.amount||'')+'</p><p>Note: '+(v.note||'')+'</p><p>Status: '+(v.status||'New')+'</p><button data-id='+L.id+' data-s=Contacted>Contacted</button><button data-id='+L.id+' data-s=Done>Done</button><button data-id='+L.id+' data-s=Delete>Delete</button></div>';});"
++"out.innerHTML=h;"
++"out.querySelectorAll('button[data-s]').forEach(function(b){b.onclick=async function(){let r2=await fetch('/api/status',{method:'POST',headers:{'content-type':'application/json','x-admin-key':K},body:JSON.stringify({id:b.dataset.id,status:b.dataset.s})});let j2=await r2.json();if(j2.ok){load();}else{alert(j2.error);}};});"
++"}"
++"document.getElementById('btn').onclick=load;"
++"</script>");
 }
 export default{async fetch(req,env){
 const url=new URL(req.url);
@@ -31,20 +40,14 @@ let leads=[];
 for(let key of list.keys){let v=await env.LEADS.get(key.name);leads.push({id:key.name,value:v?JSON.parse(v):null});}
 return Response.json({ok:true,total:leads.length,leads});
 }
-if(url.pathname==="/api/leads/status"&&req.method==="POST"){
+if(url.pathname==="/api/status"&&req.method==="POST"){
 const k=(req.headers.get("x-admin-key")||"").trim();
 if(!env.ADMIN_KEY||k!==String(env.ADMIN_KEY).trim())return Response.json({ok:false,error:"Access denied"},{status:401});
-let d=await req.json();let v=await env.LEADS.get(d.id);
-if(!v)return Response.json({ok:false,error:"Not found"},{status:404});
+let d=await req.json();
+if(d.status==="Delete"){await env.LEADS.delete(d.id);return Response.json({ok:true});}
+let v=await env.LEADS.get(d.id);if(!v)return Response.json({ok:false,error:"Not found"},{status:404});
 let obj=JSON.parse(v);obj.status=d.status;obj.updated_at=new Date().toISOString();
-await env.LEADS.put(d.id,JSON.stringify(obj));
-return Response.json({ok:true,id:d.id,status:d.status});
-}
-if(url.pathname==="/api/leads/delete"&&req.method==="POST"){
-const k=(req.headers.get("x-admin-key")||"").trim();
-if(!env.ADMIN_KEY||k!==String(env.ADMIN_KEY).trim())return Response.json({ok:false,error:"Access denied"},{status:401});
-let d=await req.json();await env.LEADS.delete(d.id);
-return Response.json({ok:true,deleted:d.id});
+await env.LEADS.put(d.id,JSON.stringify(obj));return Response.json({ok:true});
 }
 if(url.pathname==="/api/lead"&&req.method==="POST"){
 let d=await req.json();let id="LEAD-"+Date.now();
