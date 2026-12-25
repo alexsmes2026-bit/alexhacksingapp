@@ -28,7 +28,16 @@ f.onsubmit=async e=>{e.preventDefault();msg.textContent='Sending...';const b=Obj
 const r=await fetch('/api/lead',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});
 const d=await r.json();msg.textContent=d.ok?'Success, Ref: '+d.id:'Failed';if(d.ok)f.reset()};
 </script></body></html>`;
+
+const adminHtml=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin Leads</title><style>body{font-family:system-ui;margin:0;background:#0b1220;color:#fff}main{max-width:900px;margin:auto;padding:20px}input,button{width:100%;padding:13px;margin:6px 0;border-radius:10px;font-size:16px;box-sizing:border-box}button{background:#2563eb;color:#fff;border:0;font-weight:700}.lead{background:#16213a;padding:14px;border-radius:14px;margin:10px 0;white-space:pre-wrap;word-break:break-word}#msg{color:#fbbf24}</style></head><body><main><h1>Admin Leads</h1><input id="k" type="password" placeholder="Admin key"><button onclick="load()">Load Leads</button><p id="msg"></p><div id="out"></div></main><script>
+async function load(){msg.textContent='Loading...';out.innerHTML='';const r=await fetch('/api/admin/leads',{headers:{'x-admin-key':k.value}});const d=await r.json().catch(()=>({}));if(!d.ok){msg.textContent='Access denied or ADMIN_KEY not set';return}msg.textContent='Total: '+d.leads.length;d.leads.forEach(x=>{const div=document.createElement('div');div.className='lead';div.textContent=[x.id,x.createdAt,'Name: '+(x.name||''),'Phone: '+(x.phone||''),'Country: '+(x.country||''),'Amount: '+(x.amount||''),'Purpose: '+(x.purpose||'')].join('\n');out.appendChild(div)})}
+</script></body></html>`;
 export default{async fetch(req,env){const u=new URL(req.url);
+if(u.pathname==='/admin')return new Response(adminHtml,{headers:{'content-type':'text/html;charset=UTF-8','cache-control':'no-store'}});
+if(u.pathname==='/api/admin/leads'){if(!env.ADMIN_KEY||req.headers.get('x-admin-key')!==env.ADMIN_KEY)return Response.json({ok:false},{status:401});
+const list=await env.LEADS.list({prefix:'LEAD-',limit:100});const leads=[];
+for(const key of list.keys){const v=await env.LEADS.get(key.name);if(v)try{leads.push(JSON.parse(v))}catch{}}
+leads.sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));return Response.json({ok:true,leads});}
 if(u.pathname==='/api/listings')return Response.json({ok:true,listings});
 if(u.pathname==='/api/lead'&&req.method==='POST'){const b=await req.json().catch(()=>({}));
 if(!b.name||!b.phone)return Response.json({ok:false},{status:400});
