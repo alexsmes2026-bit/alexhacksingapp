@@ -10,7 +10,11 @@ const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta nam
 <p>ASEAN AI OS Kernel</p><h1>AlexHacksingApp</h1><p>Real Estate, Car Rental, Loan Lead, AI Content Credits for MSME / SME in ASEAN</p>
 <h2>Listings</h2><div class="tabs"><button onclick="flt('All')">All</button><button onclick="flt('Real Estate')">Real Estate</button><button onclick="flt('Car Rental')">Car Rental</button></div>
 <div class="grid">${cards}</div>
-<h2>Loan Lead / Inquiry Form</h2>
+<h2>AI Content Credits</h2><div class="grid">
+<div class="card"><small>STARTER</small><h2>100 Credits</h2><p>For small shops, captions and posts</p><h3>$9</h3><button onclick="pick('AI Credits Starter 100 - $9')">Join Beta</button></div>
+<div class="card"><small>GROWTH</small><h2>500 Credits</h2><p>For SME marketing teams</p><h3>$39</h3><button onclick="pick('AI Credits Growth 500 - $39')">Join Beta</button></div>
+<div class="card"><small>PRO</small><h2>2,000 Credits</h2><p>For agencies and multi-branch</p><h3>$129</h3><button onclick="pick('AI Credits Pro 2000 - $129')">Join Beta</button></div></div>
+<h2>Loan Lead / Inquiry / Beta Form</h2>
 <form id="f"><input name="name" placeholder="Full name" required><input name="phone" placeholder="Phone / WhatsApp" required>
 <select name="country"><option>Laos</option><option>Thailand</option><option>Vietnam</option><option>Singapore</option></select>
 <input name="amount" type="number" placeholder="Amount needed (loan only)">
