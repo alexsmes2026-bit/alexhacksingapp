@@ -16,7 +16,7 @@ let packs=PACKS.map(x=>"<div class=card><b>"+x.name+"</b><p>"+x.credits+" Credit
 return page("<h1>AlexHacksingApp</h1><p>ASEAN Platform MVP</p><h2>Listings</h2><button onclick=\"filterType('All')\">All</button><button onclick=\"filterType('Real Estate')\">Real Estate</button><button onclick=\"filterType('Car Rental')\">Car Rental</button>"+listings+"<h2>AI Content Credits</h2>"+packs+"<h2>Loan Lead / Inquiry</h2><form id=f><input name=name placeholder='Name' required><input name=phone placeholder='Phone' required><input name=country placeholder='Country'><input name=amount placeholder='Amount / Need'><input name=note placeholder='Note'><button>Submit</button></form><pre id=out></pre><script>function pick(v){document.querySelector('[name=note]').value=v;window.scrollTo(0,document.body.scrollHeight)}function filterType(t){document.querySelectorAll('[data-type]').forEach(e=>{e.style.display=(t=='All'||e.dataset.type==t)?'block':'none'})}document.getElementById('f').onsubmit=async e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));let r=await fetch('/api/lead',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});document.getElementById('out').textContent=await r.text()};</script>");
 }
 function admin(){
-return page("<h1>Admin Leads</h1><input id=key type=password placeholder=ADMIN_KEY><button id=btn>Load Leads</button><h2>Add Listing</h2><input id=lt placeholder='Title e.g. House in Luang Prabang'><select id=ltype><option>Real Estate</option><option>Car Rental</option></select><input id=lprice placeholder='Price e.g. $50000 or $40/day'><button id=add>Add Listing</button><pre id=addout></pre><div id=out>Ready</div><script>"
+return page("<h1>Admin Leads</h1><input id=key type=password placeholder=ADMIN_KEY><button id=btn>Load Leads</button><h2>Add Listing</h2><input id=lt placeholder='Title e.g. House in Luang Prabang'><select id=ltype><option>Real Estate</option><option>Car Rental</option></select><input id=lprice placeholder='Price e.g. $50000 or $40/day'><button id=add>Add Listing</button><pre id=addout></pre><h2>My Listings</h2><button id=loadlist>Load Listings</button><div id=listout></div><div id=out>Ready</div><script>"
 +"let K='';"
 +"async function load(){let out=document.getElementById('out');out.textContent='Loading...';K=document.getElementById('key').value.trim();let r=await fetch('/api/leads',{headers:{'x-admin-key':K}});let j=await r.json();if(!j.ok){out.textContent='Status '+r.status+' '+j.error;return;}"
 +"let h='<h2>Total: '+j.total+'</h2>';"
@@ -24,7 +24,7 @@ return page("<h1>Admin Leads</h1><input id=key type=password placeholder=ADMIN_K
 +"out.innerHTML=h;"
 +"out.querySelectorAll('button[data-s]').forEach(function(b){b.onclick=async function(){let r2=await fetch('/api/status',{method:'POST',headers:{'content-type':'application/json','x-admin-key':K},body:JSON.stringify({id:b.dataset.id,status:b.dataset.s})});let j2=await r2.json();if(j2.ok){load();}else{alert(j2.error);}};});"
 +"}"
-+"document.getElementById('btn').onclick=load;document.getElementById('add').onclick=async function(){let o=document.getElementById('addout');o.textContent='Saving...';K=document.getElementById('key').value.trim();let d={title:document.getElementById('lt').value,type:document.getElementById('ltype').value,price:document.getElementById('lprice').value};let r=await fetch('/api/listing',{method:'POST',headers:{'content-type':'application/json','x-admin-key':K},body:JSON.stringify(d)});o.textContent='Status '+r.status+' '+(await r.text());};"
++"let EDIT='';async function loadList(){K=document.getElementById('key').value.trim();let o=document.getElementById('listout');o.textContent='Loading...';let r=await fetch('/api/listings',{headers:{'x-admin-key':K}});let j=await r.json();if(!j.ok){o.textContent='Status '+r.status+' '+j.error;return;}let h='<h3>Listings Total: '+j.total+'</h3>';j.listings.forEach(function(x,i){h+='<div class=card><b>'+x.id+'</b><p>'+x.title+'</p><p>'+x.type+' | '+x.price+'</p><button data-edit='+i+'>Edit</button></div>';});o.innerHTML=h;o.querySelectorAll('button[data-edit]').forEach(function(b){b.onclick=function(){let x=j.listings[Number(b.dataset.edit)];EDIT=x.id;document.getElementById('lt').value=x.title;document.getElementById('ltype').value=x.type;document.getElementById('lprice').value=x.price;document.getElementById('add').textContent='Save Edit '+x.id;window.scrollTo(0,0);};});}document.getElementById('loadlist').onclick=loadList;document.getElementById('btn').onclick=load;document.getElementById('add').onclick=async function(){let o=document.getElementById('addout');o.textContent='Saving...';K=document.getElementById('key').value.trim();let d={id:EDIT,title:document.getElementById('lt').value,type:document.getElementById('ltype').value,price:document.getElementById('lprice').value};let r=await fetch(EDIT?'/api/listing-edit':'/api/listing',{method:'POST',headers:{'content-type':'application/json','x-admin-key':K},body:JSON.stringify(d)});o.textContent='Status '+r.status+' '+(await r.text());EDIT='';document.getElementById('add').textContent='Add Listing';loadList();};"
 +"</script>");
 }
 export default{async fetch(req,env){
@@ -47,6 +47,21 @@ let d=await req.json();if(!d.title||!d.price)return Response.json({ok:false,erro
 let id="LISTING-"+Date.now();
 await env.LEADS.put(id,JSON.stringify({id:id,type:d.type||"Real Estate",title:d.title,price:d.price,created_at:new Date().toISOString()}));
 return Response.json({ok:true,id:id});
+}
+if(url.pathname==="/api/listings"){
+const k=(req.headers.get("x-admin-key")||"").trim();
+if(!env.ADMIN_KEY||k!==String(env.ADMIN_KEY).trim())return Response.json({ok:false,error:"Access denied"},{status:401});
+let list=await env.LEADS.list({prefix:"LISTING-"});let listings=[];
+for(let key of list.keys){let v=await env.LEADS.get(key.name);if(v)listings.push(JSON.parse(v));}
+return Response.json({ok:true,total:listings.length,listings});
+}
+if(url.pathname==="/api/listing-edit"&&req.method==="POST"){
+const k=(req.headers.get("x-admin-key")||"").trim();
+if(!env.ADMIN_KEY||k!==String(env.ADMIN_KEY).trim())return Response.json({ok:false,error:"Access denied"},{status:401});
+let d=await req.json();if(!d.id||!d.title||!d.price)return Response.json({ok:false,error:"id title price required"},{status:400});
+let v=await env.LEADS.get(d.id);if(!v)return Response.json({ok:false,error:"Not found"},{status:404});
+let obj=JSON.parse(v);obj.title=d.title;obj.type=d.type||obj.type;obj.price=d.price;obj.updated_at=new Date().toISOString();
+await env.LEADS.put(d.id,JSON.stringify(obj));return Response.json({ok:true,id:d.id});
 }
 if(url.pathname==="/api/status"&&req.method==="POST"){
 const k=(req.headers.get("x-admin-key")||"").trim();
